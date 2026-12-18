@@ -68,12 +68,26 @@ function group(rows, key) {
   return map;
 }
 
+// 出題基準の項目ID: 「2026:生理学:循環/血圧/…」。科目名のない古い形式「2026:循環/血圧/…」は生理学として読む
+function normalizeNodeId(id) {
+  const parts = id.split(":");
+  return parts.length >= 3 ? id : `${parts[0]}:生理学:${parts.slice(1).join(":")}`;
+}
+
+function nodeParts(id) {
+  const [edition, subject, ...rest] = normalizeNodeId(id).split(":");
+  const path = rest.join(":");
+  return { edition, subject, path, major: path.split("/")[0] };
+}
+
+const packId = (pack) => (pack.pack && pack.pack.id) || "physiology";
+
 function buildIndex(pack) {
   const need = ["item", "item_knowledge", "knowledge", "explanation", "past_question", "past_choice", "locked_knowledge"];
   if (!pack || pack.format !== 1 || need.some((k) => !Array.isArray(pack[k]))) {
     throw new Error("このアプリで読める問題データではありません。");
   }
-  const knowledge = new Map(pack.knowledge.map((k) => [k.id, k]));
+  const knowledge = new Map(pack.knowledge.map((k) => [k.id, { ...k, node_id: normalizeNodeId(k.node_id) }]));
   const links = group(pack.item_knowledge, "item_id");
   const locked = new Set(pack.locked_knowledge);
   const questions = new Map(pack.past_question.map((q) => [q.id, q]));
@@ -86,10 +100,53 @@ function buildIndex(pack) {
     if (item.kind !== "ox") continue;
     const ids = (links.get(item.id) || []).map((l) => l.knowledge_id);
     if (ids.some((id) => locked.has(id))) continue;   // 初見評価用と同じ知識は出さない
-    const topics = new Set(ids.map((id) => knowledge.get(id).node_id.replace(/^\d+:/, "").split("/")[0]));
-    items.push({ ...item, knowledgeIds: ids, topics });
+    const nodes = ids.map((id) => nodeParts(knowledge.get(id).node_id));
+    items.push({ ...item, knowledgeIds: ids, topics: new Set(nodes.map((n) => n.major)),
+                 subject: nodes.length ? nodes[0].subject : "" });
   }
-  return { items, knowledge, questions, explanations, choices: group(pack.past_choice, "question_id") };
+  // 網羅状況の分母: 出題基準2026年版の小項目
+  const nodes = (pack.syllabus_node || [])
+    .filter((n) => n.edition === "2026" && n.level === "小")
+    .map((n) => ({ id: normalizeNodeId(n.id), subject: n.subject }));
+  return { id: packId(pack), subject: pack.pack ? pack.pack.subject : "生理学",
+           items, knowledge, questions, explanations, nodes,
+           choices: group(pack.past_choice, "question_id"), locked };
+}
+
+// 複数のパック(科目ごと・出題基準だけ)を1つの索引にまとめる
+function mergeIndexes(list) {
+  const merged = { packs: list.map((x) => ({ id: x.id, subject: x.subject, ox: x.items.length, nodes: x.nodes.length })),
+                   items: [], knowledge: new Map(), questions: new Map(), explanations: new Map(),
+                   choices: new Map(), nodes: new Map() };
+  for (const x of list) {
+    merged.items.push(...x.items);
+    for (const [k, v] of x.knowledge) merged.knowledge.set(k, v);
+    for (const [k, v] of x.questions) merged.questions.set(k, v);
+    for (const [k, v] of x.explanations) merged.explanations.set(k, v);
+    for (const [k, v] of x.choices) merged.choices.set(k, v);
+    for (const n of x.nodes) merged.nodes.set(n.id, n);
+  }
+  return merged;
+}
+
+const SUBJECT_ORDER = ["医療概論", "衛生学・公衆衛生学", "関係法規", "解剖学", "生理学", "病理学概論", "臨床医学総論",
+  "臨床医学各論", "リハビリテーション医学", "東洋医学概論", "経絡経穴概論", "東洋医学臨床論", "はり理論", "きゅう理論"];
+const subjectRank = (name) => (SUBJECT_ORDER.includes(name) ? SUBJECT_ORDER.indexOf(name) : SUBJECT_ORDER.length);
+
+// 科目ごとに、小項目のうち知識(○×・4択・カードの元になる)が結びついている項目の数を数える
+function coverage() {
+  const covered = new Set([...data.knowledge.values()].map((k) => k.node_id));
+  const bySubject = new Map();
+  for (const node of data.nodes.values()) {
+    const { path, major } = nodeParts(node.id);
+    if (!bySubject.has(node.subject)) bySubject.set(node.subject, { total: 0, covered: 0, majors: new Map() });
+    const entry = bySubject.get(node.subject);
+    if (!entry.majors.has(major)) entry.majors.set(major, { total: 0, covered: 0 });
+    const hit = covered.has(node.id) ? 1 : 0;
+    entry.total++; entry.covered += hit;
+    entry.majors.get(major).total++; entry.majors.get(major).covered += hit;
+  }
+  return [...bySubject.entries()].sort((a, b) => subjectRank(a[0]) - subjectRank(b[0]));
 }
 
 // ---------- 復習予定 ----------
@@ -136,9 +193,9 @@ function shuffle(list) {
   return a;
 }
 
-function selectItems(topic, order, count) {
+function selectItems(topic, order, count, subject = "") {
   const last = lastAttempts();
-  let pool = shuffle(data.items.filter((i) => !topic || i.topics.has(topic)));
+  let pool = shuffle(data.items.filter((i) => (!subject || i.subject === subject) && (!topic || i.topics.has(topic))));
   if (order === "unseen") pool = pool.filter((i) => !last.has(i.id));
   if (order === "wrong") pool = pool.filter((i) => last.has(i.id) && !last.get(i.id).is_correct);
   if (order === "due") pool = pool.filter(isDue);
@@ -183,10 +240,59 @@ function rate(list) {
   return `${Math.round((ok / list.length) * 100)}% (${ok}/${list.length})`;
 }
 
+function percent(covered, total) {
+  return total ? `${Math.round((covered / total) * 100)}%` : "-";
+}
+
+function renderCoverage() {
+  const box = $("coverage");
+  box.replaceChildren();
+  const rows = data ? coverage() : [];
+  if (!rows.length) return;
+  box.append(el("h2", "網羅状況(出題基準2026年版の小項目)"));
+  box.append(el("p", "「知識あり」は、その項目に結びついた知識が1件以上ある項目です。問題の質ではなく、範囲に触れているかを示します。", "note"));
+  const table = document.createElement("table");
+  const head = table.insertRow();
+  for (const text of ["科目", "知識あり", "小項目", "割合"]) head.append(el("th", text));
+  let covered = 0, total = 0;
+  for (const [name, entry] of rows) {
+    const row = table.insertRow();
+    row.append(el("th", name), el("td", String(entry.covered)), el("td", String(entry.total)),
+               el("td", percent(entry.covered, entry.total)));
+    covered += entry.covered; total += entry.total;
+  }
+  const sum = table.insertRow();
+  sum.append(el("th", "全体"), el("td", String(covered)), el("td", String(total)), el("td", percent(covered, total)));
+  box.append(table);
+  for (const [name, entry] of rows) {
+    const details = document.createElement("details");
+    details.append(el("summary", `${name}の大項目別`));
+    const inner = document.createElement("table");
+    for (const [major, m] of entry.majors) {
+      const row = inner.insertRow();
+      row.append(el("th", major), el("td", `${m.covered} / ${m.total}`), el("td", percent(m.covered, m.total)));
+    }
+    details.append(inner);
+    box.append(details);
+  }
+}
+
+function renderTopics() {
+  const subject = $("subject").value;
+  const select = $("topic");
+  const current = select.value;
+  select.replaceChildren(new Option("すべて", ""));
+  const topics = new Set(data.items.filter((i) => !subject || i.subject === subject).flatMap((i) => [...i.topics]));
+  for (const topic of [...topics].sort()) select.add(new Option(topic, topic));
+  select.value = current;
+  if (select.selectedIndex < 0) select.value = "";
+}
+
 function renderHome() {
   const box = $("summary");
   box.replaceChildren();
   $("setup").hidden = !data;
+  renderCoverage();
   if (!data) return;
 
   const last = lastAttempts();
@@ -203,15 +309,17 @@ function renderHome() {
   }
   box.append(el("h2", "学習状況"), table);
 
-  const select = $("topic");
-  const current = select.value;
-  select.replaceChildren(new Option("すべて", ""));
-  for (const topic of [...new Set(data.items.flatMap((i) => [...i.topics]))].sort()) {
-    select.add(new Option(topic, topic));
-  }
-  select.value = current;
-  if (select.selectedIndex < 0) select.value = "";
-  $("pack-info").textContent = `読み込み済み(○× ${data.items.length}問)。別のファイルを選ぶと入れ替わります。学習履歴は残ります。`;
+  const subjectSelect = $("subject");
+  const subject = subjectSelect.value;
+  subjectSelect.replaceChildren(new Option("すべて", ""));
+  const subjects = [...new Set(data.items.map((i) => i.subject))].sort((a, b) => subjectRank(a) - subjectRank(b));
+  for (const name of subjects) subjectSelect.add(new Option(name, name));
+  subjectSelect.value = subject;
+  if (subjectSelect.selectedIndex < 0) subjectSelect.value = "";
+  renderTopics();
+
+  const names = data.packs.map((p) => (p.subject ? `${p.subject}(○× ${p.ox}問)` : `出題基準(${p.nodes}項目)`));
+  $("pack-info").textContent = `読み込み済み: ${names.join("、")}。同じ科目のファイルを選ぶと入れ替わります。学習履歴は残ります。`;
   $("setup-message").textContent = "";
 }
 
@@ -331,7 +439,7 @@ function goHome() {
 
 async function start(event) {
   event.preventDefault();
-  const items = selectItems($("topic").value, $("order").value, Number($("count").value));
+  const items = selectItems($("topic").value, $("order").value, Number($("count").value), $("subject").value);
   if (!items.length) {
     $("setup-message").textContent = "この条件に合う問題はありません。";
     return;
@@ -341,15 +449,35 @@ async function start(event) {
   renderQuestion();
 }
 
+// 科目ごとのパックを IndexedDB に保存する(キー "pack:ID")。古い単一ファイル(キー "current")は移す
+async function migrateLegacy() {
+  const legacy = await getOne("pack", "current");
+  if (!legacy) return;
+  await write(["pack"], (tx) => {
+    tx.objectStore("pack").put(legacy, `pack:${packId(legacy)}`);
+    tx.objectStore("pack").delete("current");
+  });
+}
+
+async function loadStoredPacks() {
+  await migrateLegacy();
+  const stored = await getAll("pack");
+  data = stored.length ? mergeIndexes(stored.map(buildIndex)) : null;
+}
+
 async function loadFile() {
-  const file = $("pack-file").files[0];
-  if (!file) return;
+  const files = [...$("pack-file").files];
+  if (!files.length) return;
   $("error").hidden = true;
   try {
-    const pack = JSON.parse(await file.text());
-    const index = buildIndex(pack);
-    await write(["pack"], (tx) => tx.objectStore("pack").put(pack, "current"));
-    data = index;
+    const packs = [];
+    for (const file of files) {
+      const pack = JSON.parse(await file.text());
+      buildIndex(pack);   // 読めるか確かめてから保存する
+      packs.push(pack);
+    }
+    await write(["pack"], (tx) => packs.forEach((pack) => tx.objectStore("pack").put(pack, `pack:${packId(pack)}`)));
+    await loadStoredPacks();
     renderHome();
   } catch (error) {
     fail(error);
@@ -369,6 +497,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 $("pack-file").addEventListener("change", loadFile);
+$("subject").addEventListener("change", renderTopics);
 $("setup").addEventListener("submit", (e) => start(e).catch(fail));
 $("next").addEventListener("click", next);
 $("quit").addEventListener("click", goHome);
@@ -412,8 +541,7 @@ async function setupOffline() {
   db = await openDb();
   attempts = (await getAll("attempt")).sort((a, b) => a.answered_at.localeCompare(b.answered_at));
   states = new Map((await getAll("knowledge_state")).map((s) => [s.knowledge_id, s]));
-  const pack = await getOne("pack", "current");
-  if (pack) data = buildIndex(pack);
+  await loadStoredPacks();
   renderHome();
   document.body.dataset.ready = "1";
 })().catch(fail);
