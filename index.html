@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+<title>鍼灸国試 学習</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#121212">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="鍼灸国試">
+</head>
+<body>
+<header>
+  <h1>鍼灸国試 学習 <small>生理学・○×(試作)</small></h1>
+</header>
+<main>
+  <p id="error" class="error" hidden></p>
+
+  <section id="home">
+    <div id="summary"></div>
+
+    <form id="setup" hidden>
+      <h2>出題設定</h2>
+      <label>分野
+        <select id="topic"></select>
+      </label>
+      <label>出し方
+        <select id="order">
+          <option value="recommended">おすすめ(復習 → 未回答 → その他)</option>
+          <option value="unseen">未回答だけ</option>
+          <option value="wrong">直近で間違えた問題</option>
+          <option value="due">復習の期限が来た問題</option>
+          <option value="random">ランダム</option>
+        </select>
+      </label>
+      <label>問題数
+        <select id="count">
+          <option>10</option>
+          <option>20</option>
+          <option>50</option>
+        </select>
+      </label>
+      <button type="submit" id="start">始める</button>
+      <p id="setup-message" class="note"></p>
+    </form>
+
+    <div class="data">
+      <h2>問題データ</h2>
+      <p id="pack-info" class="note">まだ読み込んでいません。<code>data/content_pack.json</code> を選んでください。</p>
+      <input type="file" id="pack-file" accept=".json,application/json">
+    </div>
+
+    <div class="data">
+      <h2>オフライン</h2>
+      <p id="offline" class="note">確認中…</p>
+    </div>
+  </section>
+
+  <section id="quiz" hidden>
+    <p id="progress" class="note"></p>
+    <p class="badge">AIが作成した未検証の問題です</p>
+    <p id="stem" class="stem"></p>
+
+    <div id="answer-area">
+      <div id="confidence-box">
+        <p class="label">1. 自信度 <span class="note">(キー 1・2・3)</span></p>
+        <div class="row" id="confidence">
+          <button type="button" data-confidence="1">自信なし</button>
+          <button type="button" data-confidence="2">普通</button>
+          <button type="button" data-confidence="3">自信あり</button>
+        </div>
+      </div>
+      <p class="label" id="answer-label">2. 正誤 <span class="note">(キー O・X)</span></p>
+      <div class="row">
+        <button type="button" class="big" data-answer="正" disabled>○</button>
+        <button type="button" class="big" data-answer="誤" disabled>×</button>
+      </div>
+    </div>
+
+    <div id="result" hidden>
+      <p id="verdict" class="verdict"></p>
+      <div class="ai">
+        <h3>解説 <span class="badge">未検証(AI作成)</span></h3>
+        <p id="explanation"></p>
+        <ul id="knowledge"></ul>
+      </div>
+      <div class="official" id="origin" hidden>
+        <h3 id="origin-title"></h3>
+        <p id="origin-case"></p>
+        <p id="origin-stem"></p>
+        <ol id="origin-choices"></ol>
+        <p id="origin-answer" class="note"></p>
+      </div>
+      <button type="button" id="next">次へ (Enter)</button>
+    </div>
+    <button type="button" id="quit" class="link">中断してホームへ</button>
+  </section>
+
+  <section id="finish" hidden>
+    <h2>終了</h2>
+    <p id="finish-summary"></p>
+    <button type="button" id="back">ホームへ</button>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

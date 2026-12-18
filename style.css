@@ -1,0 +1,32 @@
+:root { color-scheme: light dark; --line: #8886; --ai: #b26a00; --official: #1a6fb0; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, "Yu Gothic UI", sans-serif; line-height: 1.7; }
+header, main { max-width: 44rem; margin: 0 auto; padding: 0 1rem; }
+h1 { font-size: 1.25rem; }
+h1 small { font-size: .8rem; opacity: .7; }
+h2 { font-size: 1.05rem; margin-top: 1.5rem; }
+h3 { font-size: .95rem; margin: .25rem 0; }
+[hidden] { display: none !important; }
+.note { font-size: .85rem; opacity: .75; }
+.error { border: 2px solid #c33; padding: .5rem .75rem; }
+.badge { display: inline-block; font-size: .75rem; color: var(--ai); border: 1px solid var(--ai); border-radius: 1rem; padding: 0 .6rem; }
+.stem { font-size: 1.2rem; }
+label { display: block; margin: .5rem 0; }
+select, button, input { font: inherit; }
+select { display: block; width: 100%; padding: .35rem; }
+button { min-height: 2.75rem; padding: .25rem 1.25rem; cursor: pointer; border: 1px solid var(--line); border-radius: .4rem; background: transparent; color: inherit; }
+button:disabled { opacity: .35; cursor: default; }
+button[aria-pressed="true"] { border-width: 3px; border-color: var(--official); font-weight: bold; }
+button.big { flex: 1; font-size: 1.75rem; }
+button.link { border: none; text-decoration: underline; margin-top: 1.5rem; opacity: .75; }
+.row { display: flex; gap: .5rem; }
+.row button { flex: 1; }
+.verdict { font-size: 1.15rem; font-weight: bold; }
+.verdict.ok { color: #2a8a3e; }
+.verdict.ng { color: #c33; }
+.ai, .official { border-left: 4px solid var(--ai); padding: .25rem .75rem; margin: 1rem 0; }
+.official { border-color: var(--official); }
+li.accepted { font-weight: bold; }
+table { border-collapse: collapse; }
+td, th { border: 1px solid var(--line); padding: .2rem .75rem; text-align: right; }
+th { text-align: left; font-weight: normal; }
