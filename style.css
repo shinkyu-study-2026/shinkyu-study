@@ -30,3 +30,11 @@ li.accepted { font-weight: bold; }
 table { border-collapse: collapse; }
 td, th { border: 1px solid var(--line); padding: .2rem .75rem; text-align: right; }
 th { text-align: left; font-weight: normal; }
+#flags li button.link { margin: 0 0 0 .5rem; }
+#flags ul { padding-left: 1.2rem; }
+
+#mc-row { display: flex; flex-direction: column; gap: .5rem; }
+#mc-row button.choice { font-size: 1rem; text-align: left; white-space: normal; }
+#card-row button.big { width: 100%; font-size: 1.25rem; }
+#card-row .row button.big { width: auto; }
+#explanation { white-space: pre-line; }

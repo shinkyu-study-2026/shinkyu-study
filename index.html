@@ -15,7 +15,7 @@
 </head>
 <body>
 <header>
-  <h1>鍼灸国試 学習 <small>生理学・○×(試作)</small></h1>
+  <h1>鍼灸国試 学習 <small>○×・カード・4択(試作)</small></h1>
 </header>
 <main>
   <p id="error" class="error" hidden></p>
@@ -30,6 +30,13 @@
       </label>
       <label>分野
         <select id="topic"></select>
+      </label>
+      <label>形式
+        <select id="kind">
+          <option value="ox">○×</option>
+          <option value="card">カード(答えを見て自己採点)</option>
+          <option value="mc4">4択(生理学のみ)</option>
+        </select>
       </label>
       <label>出し方
         <select id="order">
@@ -57,6 +64,19 @@
       <input type="file" id="pack-file" accept=".json,application/json" multiple>
     </div>
 
+    <div id="flags" class="data"></div>
+
+    <div class="data" id="backup">
+      <h2>学習履歴の書き出し・復元</h2>
+      <p id="backup-status" class="note"></p>
+      <p class="note">履歴(回答・復習予定・疑問あり)だけを書き出します。問題データは含みません。端末を替える前や、定期的に書き出してください。</p>
+      <button type="button" id="export">履歴を書き出す</button>
+      <label>履歴を復元する(いまの履歴に足します。消えるものはありません)
+        <input type="file" id="import-file" accept=".json,application/json">
+      </label>
+      <p id="backup-message" class="note"></p>
+    </div>
+
     <div id="coverage" class="data"></div>
 
     <div class="data">
@@ -80,10 +100,21 @@
         </div>
       </div>
       <p class="label" id="answer-label">2. 正誤 <span class="note">(キー O・X)</span></p>
-      <div class="row">
+      <div class="row" id="ox-row">
         <button type="button" class="big" data-answer="正" disabled>○</button>
         <button type="button" class="big" data-answer="誤" disabled>×</button>
       </div>
+      <div id="card-row" hidden>
+        <div id="card-front"><button type="button" class="big" id="reveal">答えを見る (Enter)</button></div>
+        <div id="card-back" hidden>
+          <p id="card-answer" class="stem"></p>
+          <div class="row">
+            <button type="button" class="big" data-answer="正">覚えていた</button>
+            <button type="button" class="big" data-answer="誤">思い出せなかった</button>
+          </div>
+        </div>
+      </div>
+      <div id="mc-row" hidden></div>
     </div>
 
     <div id="result" hidden>
@@ -100,6 +131,7 @@
         <ol id="origin-choices"></ol>
         <p id="origin-answer" class="note"></p>
       </div>
+      <button type="button" id="flag" class="link" aria-pressed="false"></button>
       <button type="button" id="next">次へ (Enter)</button>
     </div>
     <button type="button" id="quit" class="link">中断してホームへ</button>

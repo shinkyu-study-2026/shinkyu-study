@@ -3,7 +3,7 @@
 // 通信できるときは常に最新を取りにいき、取れなかったときだけ保存済みを返す(更新が古いまま残らない)。
 // 画面のファイルを変えたら CACHE の番号を上げる。
 
-const CACHE = "shinkyu-app-v1";
+const CACHE = "shinkyu-app-v4";
 const SHELL = [
   "./",
   "index.html",
