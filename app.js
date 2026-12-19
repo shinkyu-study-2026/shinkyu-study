@@ -676,19 +676,30 @@ async function loadFile() {
   const files = [...$("pack-file").files];
   if (!files.length) return;
   $("error").hidden = true;
-  try {
-    const packs = [];
-    for (const file of files) {
+  const packs = [], skipped = [];
+  for (const file of files) {   // 読めないファイルは飛ばし、読めるものだけ保存する
+    try {
       const pack = JSON.parse(await file.text());
       buildIndex(pack);   // 読めるか確かめてから保存する
       packs.push(pack);
+    } catch (error) {
+      skipped.push(file.name);
     }
-    await write(["pack"], (tx) => packs.forEach((pack) => tx.objectStore("pack").put(pack, `pack:${packId(pack)}`)));
-    await loadStoredPacks();
+  }
+  try {
+    if (packs.length) {
+      await write(["pack"], (tx) => packs.forEach((pack) => tx.objectStore("pack").put(pack, `pack:${packId(pack)}`)));
+      await loadStoredPacks();
+    }
     renderHome();
+    $("setup-message").textContent = "";
+    const note = `${packs.length}件を読み込みました。` +
+      (skipped.length ? `読めなかったファイル(${skipped.length}件、問題データではありません): ${skipped.join("、")}` : "");
+    $("load-message").textContent = note;
   } catch (error) {
     fail(error);
   }
+  $("pack-file").value = "";
 }
 
 document.addEventListener("keydown", (event) => {
